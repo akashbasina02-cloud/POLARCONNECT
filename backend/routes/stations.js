@@ -8,7 +8,8 @@ router.get('/', (req, res) => {
 })
 
 router.get('/:stationId', (req, res) => {
-  const station = stations[req.params.stationId.toLowerCase()]
+  const id = req.params.stationId.toLowerCase()
+  const station = Object.hasOwn(stations, id) ? stations[id] : null
 
   if (!station) {
     return res.status(404).json({ error: 'Station not found' })
