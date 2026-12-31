@@ -1,172 +1,142 @@
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value))
+export class SimulationInputError extends Error {
+  constructor(message) {
+    super(message)
+    this.name = 'SimulationInputError'
+  }
 }
 
+function numberField(input, name, fallback, min, max, integer = false) {
+  const value = input[name] === undefined ? fallback : input[name]
+  if (typeof value !== 'number' || !Number.isFinite(value) ||
+      value < min || value > max || (integer && !Number.isInteger(value))) {
+    throw new SimulationInputError(`${name} must be a ${integer ? 'whole ' : ''}number between ${min} and ${max}`)
+  }
+  return value
+}
+
+function flagField(input, name) {
+  const value = input[name] === undefined ? false : input[name]
+  if (typeof value !== 'boolean') throw new SimulationInputError(`${name} must be a boolean`)
+  return value
+}
+
+const round = value => Math.round(value * 10) / 10
+
+// Deliberately illustrative arithmetic, not a calibrated physical model.
+// All inputs and baseline values are synthetic; no real equipment is controlled.
 export function simulateScenario(station, input = {}) {
+  if (!station?.defaults || !input || Array.isArray(input) || typeof input !== 'object') {
+    throw new SimulationInputError('A station and JSON object are required')
+  }
   const defaults = station.defaults
+  const population = numberField(input, 'population', defaults.population, 1, 500, true)
+  const forecastDays = numberField(input, 'forecastDays', 7, 1, 30, true)
+  const outdoorTempC = numberField(input, 'outdoorTempC', defaults.outdoorTempC, -90, 30)
+  const waterProductionLitresPerDay = numberField(input, 'waterProductionLitresPerDay', defaults.waterProductionLitresPerDay, 0, 100000)
+  const generationCapacityKw = numberField(input, 'generationCapacityKw', defaults.generationCapacityKw, 0, 10000)
+  const daysUntilResupply = numberField(input, 'daysUntilResupply', defaults.daysUntilResupply, 1, 365, true)
+  const wornPipe = flagField(input, 'wornPipe')
+  const poorInsulation = flagField(input, 'poorInsulation')
+  const coldStoreFault = flagField(input, 'coldStoreFault')
 
-  const population = Number(input.population ?? defaults.population)
-  const forecastDays = clamp(Number(input.forecastDays ?? 7), 1, 30)
-  const outdoorTempC = Number(input.outdoorTempC ?? defaults.outdoorTempC)
-  const waterProductionLitresPerDay = Number(
-    input.waterProductionLitresPerDay ?? defaults.waterProductionLitresPerDay
-  )
-  const generationCapacityKw = Number(
-    input.generationCapacityKw ?? defaults.generationCapacityKw
-  )
-  const daysUntilResupply = Number(
-    input.daysUntilResupply ?? defaults.daysUntilResupply
-  )
-
-  const wornPipe = Boolean(input.wornPipe)
-  const poorInsulation = Boolean(input.poorInsulation)
-  const coldStoreFault = Boolean(input.coldStoreFault)
-
-  // DEMO MODEL:
-  // These calculations are intentionally simple and transparent for prototype use.
+  // The original starter's heuristic coefficients are unchanged.
   const tempPenalty = Math.max(0, (-10 - outdoorTempC) * 1.5)
   const populationPowerDelta = Math.max(0, population - defaults.population) * 1.2
   const insulationPenalty = poorInsulation ? 28 : 0
-
-  const projectedPowerDemandKw =
-    defaults.basePowerDemandKw +
-    tempPenalty +
-    populationPowerDelta +
-    insulationPenalty
-
-  const waterDemandPerDay =
-    population * defaults.waterUsePerPersonPerDay
-
+  const projectedPowerDemandKw = defaults.basePowerDemandKw + tempPenalty + populationPowerDelta + insulationPenalty
+  const waterDemandPerDay = population * defaults.waterUsePerPersonPerDay
   const waterLeakPerDay = wornPipe ? 900 : 0
-  const netWaterPerDay =
-    waterProductionLitresPerDay -
-    waterDemandPerDay -
-    waterLeakPerDay
+  const netWaterPerDay = waterProductionLitresPerDay - waterDemandPerDay - waterLeakPerDay
+  const fuelWeatherMultiplier = outdoorTempC < -25 ? 1.25 : outdoorTempC < -15 ? 1.12 : 1
+  const projectedFuelUsePerDay = defaults.fuelUseLitresPerDay * fuelWeatherMultiplier * (poorInsulation ? 1.15 : 1)
+  const foodUsePerDay = population * defaults.mealsPerPersonPerDay + (coldStoreFault ? 35 : 0)
 
-  const projectedWaterLitres =
-    defaults.waterReserveLitres + netWaterPerDay * forecastDays
-
-  const fuelWeatherMultiplier =
-    outdoorTempC < -25 ? 1.25 :
-    outdoorTempC < -15 ? 1.12 : 1
-
-  const projectedFuelUsePerDay =
-    defaults.fuelUseLitresPerDay *
-    fuelWeatherMultiplier *
-    (poorInsulation ? 1.15 : 1)
-
-  const projectedFuelLitres =
-    defaults.fuelReserveLitres -
-    projectedFuelUsePerDay * forecastDays
-
-  const foodUseMeals =
-    population * defaults.mealsPerPersonPerDay * forecastDays
-
-  const projectedFoodMeals =
-    defaults.foodMeals - foodUseMeals - (coldStoreFault ? forecastDays * 35 : 0)
-
-  const waterReserveThreshold = defaults.waterReserveLitres * 0.2
-  const fuelReserveThreshold = defaults.fuelReserveLitres * 0.2
-  const foodReserveThreshold = defaults.foodMeals * 0.15
-
+  const thresholds = {
+    water: defaults.waterReserveLitres * .2,
+    fuel: defaults.fuelReserveLitres * .2,
+    food: defaults.foodMeals * .15,
+  }
+  // Negative balances represent unmet demand, not physical stock below zero.
+  // Daily resolution (day 0 = starting state), no simulated delivery or repair.
+  const timeline = Array.from({length: forecastDays + 1}, (_, day) => ({
+    day,
+    waterLitres: Math.round(defaults.waterReserveLitres + netWaterPerDay * day),
+    fuelLitres: Math.round(defaults.fuelReserveLitres - projectedFuelUsePerDay * day),
+    foodMeals: Math.round(defaults.foodMeals - foodUsePerDay * day),
+    powerDemandKw: round(projectedPowerDemandKw),
+    powerMarginKw: round(generationCapacityKw - projectedPowerDemandKw),
+  }))
+  const end = timeline[timeline.length - 1]
+  const firstCrossing = (initial, rate, reserve) => {
+    if (initial <= reserve) return 0
+    if (rate >= 0) return null
+    const crossing = Math.ceil((initial - reserve) / -rate)
+    return crossing <= forecastDays ? crossing : null
+  }
   const risks = []
-
   if (projectedPowerDemandKw > generationCapacityKw) {
     risks.push({
-      system: 'power',
-      severity: 'critical',
+      system: 'power', severity: 'critical', firstCrossingDay: 0,
       title: 'Power demand exceeds capacity',
       detail: `${Math.round(projectedPowerDemandKw)} kW required > ${Math.round(generationCapacityKw)} kW available`,
-      rootCause: poorInsulation
-        ? 'Higher heating demand combined with poor insulation'
-        : 'Electrical demand exceeds configured generation capacity',
-      suggestedResponse: 'Restore generation capacity or reduce nonessential demand'
+      rootCause: poorInsulation ? 'Higher heating demand combined with the simulated poor-insulation assumption' : 'Electrical demand exceeds configured generation capacity',
+      suggestedResponse: 'Compare demand and generation assumptions in the simulation'
     })
   }
-
-  if (projectedWaterLitres <= waterReserveThreshold) {
-    risks.push({
-      system: 'water',
-      severity: projectedWaterLitres <= 0 ? 'critical' : 'warning',
-      title: 'Water reserve risk',
-      detail: `${Math.round(projectedWaterLitres)} L projected after ${forecastDays} day(s)`,
-      rootCause: wornPipe
-        ? 'Water demand plus simulated pipe leakage exceeds production'
-        : 'Water demand exceeds available production over the forecast window',
-      suggestedResponse: 'Restore production, repair leakage or conserve water'
-    })
+  const resourceRisks = [
+    {
+      system: 'water', initial: defaults.waterReserveLitres, rate: netWaterPerDay,
+      balance: end.waterLitres, unit: 'L',
+      rootCause: wornPipe ? 'Water demand plus simulated pipe leakage exceeds production' : 'Water demand exceeds assumed production',
+      suggestedResponse: 'Compare higher production, lower demand or removing the simulated leak'
+    },
+    {
+      system: 'fuel', initial: defaults.fuelReserveLitres, rate: -projectedFuelUsePerDay,
+      balance: end.fuelLitres, unit: 'L',
+      rootCause: 'The modeled heating/generation demand consumes fuel',
+      suggestedResponse: 'Compare alternative heating and load assumptions'
+    },
+    {
+      system: 'food', initial: defaults.foodMeals, rate: -foodUsePerDay,
+      balance: end.foodMeals, unit: 'meals',
+      rootCause: coldStoreFault ? 'Consumption plus simulated cold-store losses reduce food endurance' : 'Population demand reduces food stock',
+      suggestedResponse: 'Compare alternate consumption and fault assumptions'
+    },
+  ]
+  for (const risk of resourceRisks) {
+    const day = firstCrossing(risk.initial, risk.rate, thresholds[risk.system])
+    if (day !== null) {
+      risks.push({
+        system: risk.system,
+        severity: risk.initial + risk.rate * forecastDays <= 0 ? 'critical' : 'warning',
+        title: `${risk.system[0].toUpperCase() + risk.system.slice(1)} reserve risk`,
+        firstCrossingDay: day,
+        detail: `${risk.balance} ${risk.unit} projected by day ${forecastDays}`,
+        rootCause: risk.rootCause,
+        suggestedResponse: risk.suggestedResponse,
+      })
+    }
   }
-
-  if (projectedFuelLitres <= fuelReserveThreshold) {
-    risks.push({
-      system: 'fuel',
-      severity: projectedFuelLitres <= 0 ? 'critical' : 'warning',
-      title: 'Fuel reserve risk',
-      detail: `${Math.round(projectedFuelLitres)} L projected after ${forecastDays} day(s)`,
-      rootCause: 'Heating/generation demand is consuming fuel faster than the reserve can support',
-      suggestedResponse: 'Reduce nonessential load and verify resupply timing'
-    })
-  }
-
-  if (projectedFoodMeals <= foodReserveThreshold) {
-    risks.push({
-      system: 'food',
-      severity: projectedFoodMeals <= 0 ? 'critical' : 'warning',
-      title: 'Food reserve risk',
-      detail: `${Math.round(projectedFoodMeals)} meals projected after ${forecastDays} day(s)`,
-      rootCause: coldStoreFault
-        ? 'Consumption plus simulated cold-store losses reduce food endurance'
-        : 'Population demand reduces food stock below the configured reserve',
-      suggestedResponse: 'Review ration plan and resupply assumptions'
-    })
-  }
-
-  const resourceEndurance = {
-    waterDays:
-      netWaterPerDay >= 0
-        ? null
-        : Math.max(0, defaults.waterReserveLitres / Math.abs(netWaterPerDay)),
-    fuelDays:
-      Math.max(0, defaults.fuelReserveLitres / projectedFuelUsePerDay),
-    foodDays:
-      Math.max(0, defaults.foodMeals / (population * defaults.mealsPerPersonPerDay))
-  }
-
+  risks.sort((a,b) => a.firstCrossingDay - b.firstCrossingDay)
   return {
-    station: {
-      id: station.id,
-      name: station.name
-    },
-    input: {
-      population,
-      forecastDays,
-      outdoorTempC,
-      waterProductionLitresPerDay,
-      generationCapacityKw,
-      daysUntilResupply,
-      wornPipe,
-      poorInsulation,
-      coldStoreFault
-    },
+    station: {id: station.id, name: station.name},
+    input: {population, forecastDays, outdoorTempC, waterProductionLitresPerDay, generationCapacityKw, daysUntilResupply, wornPipe, poorInsulation, coldStoreFault},
+    thresholds, timeline,
     forecast: {
-      projectedPowerDemandKw: Math.round(projectedPowerDemandKw * 10) / 10,
-      projectedWaterLitres: Math.round(projectedWaterLitres),
-      projectedFuelLitres: Math.round(projectedFuelLitres),
-      projectedFoodMeals: Math.round(projectedFoodMeals),
+      projectedPowerDemandKw: end.powerDemandKw,
+      projectedWaterLitres: end.waterLitres,
+      projectedFuelLitres: end.fuelLitres,
+      projectedFoodMeals: end.foodMeals,
       resourceEnduranceDays: {
-        water: resourceEndurance.waterDays === null
-          ? 'stable/increasing'
-          : Math.round(resourceEndurance.waterDays * 10) / 10,
-        fuel: Math.round(resourceEndurance.fuelDays * 10) / 10,
-        food: Math.round(resourceEndurance.foodDays * 10) / 10
+        water: netWaterPerDay >= 0 ? 'stable/increasing' : round(defaults.waterReserveLitres / -netWaterPerDay),
+        fuel: round(defaults.fuelReserveLitres / projectedFuelUsePerDay),
+        food: round(defaults.foodMeals / foodUsePerDay),
       },
-      resupplyGapRisk:
-        risks.length > 0 && forecastDays < daysUntilResupply
+      resupplyGapRisk: risks.some(risk => risk.system !== 'power' && risk.firstCrossingDay < daysUntilResupply),
     },
     risks,
     riskCount: risks.length,
     status: risks.length === 0 ? 'healthy' : 'attention_required',
-    disclaimer:
-      'Prototype simulation only. Real deployment should use live sensors, live/latest weather, validated engineering thresholds and rolling forecasts with confidence ranges.'
+    disclaimer: 'Synthetic prototype simulation only. Daily heuristic estimates are not calibrated engineering forecasts or real operating guidance. The model does not simulate deliveries, storage capacity, or actual controls.'
   }
 }
