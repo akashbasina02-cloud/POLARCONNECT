@@ -1,5 +1,6 @@
 import SystemCard from './components/SystemCard.jsx'
 import Workflow from './components/Workflow.jsx'
+import ScenarioLab from './ScenarioLab.jsx'
 
 const systems = [
   ['Power', 'Electrical demand, generation and equipment capacity'],
@@ -32,13 +33,13 @@ export default function App() {
             <h1>POLARCONNECT</h1>
             <h2>More research time through smarter station operations.</h2>
             <p>
-              Integrated monitoring, future simulation, early fault prediction,
-              root-cause analysis, smart alerts, maintenance priority and
-              3D decision support for Antarctic research stations.
+              A research-station digital-twin concept, documented with original prototype screenshots. This local edition provides a simple, synthetic API-backed scenario lab for exploring resource balances and threshold risks.
             </p>
           </div>
-          <img src="/images/polarconnect-cover.png" alt="POLARCONNECT project visual" />
+          <img src={`${import.meta.env.BASE_URL}images/polarconnect-cover.png`} alt="POLARCONNECT project visual" />
         </section>
+
+        <ScenarioLab />
 
         <section className="section">
           <h2>Main Objective</h2>
@@ -50,7 +51,7 @@ export default function App() {
         </section>
 
         <section className="section">
-          <h2>Systems Monitored</h2>
+          <h2>Systems in the wider concept</h2>
           <div className="cards">
             {systems.map(([title, text]) => (
               <SystemCard key={title} title={title} text={text} />
@@ -63,7 +64,7 @@ export default function App() {
         <section className="section panel">
           <h2>Prediction Flow</h2>
           <p className="flow">
-            Sensors & Weather → Station Model → Future Simulation →
+            Proposed full system: Sensors & Weather → Station Model → Future Simulation →
             Threshold Crossing → Root Cause → 3D Red Zone →
             Plan Comparison → Human Decision
           </p>
@@ -77,9 +78,7 @@ export default function App() {
         <section className="section panel">
           <h2>Prototype Screenshots</h2>
           <p>
-            All real prototype screens are stored in the
-            <strong> screenshots/ </strong> folder of this repository.
-            See <strong>docs/IMAGE_DETAILS.md</strong> for the screenshot index.
+            Original prototype screens are preserved in the repository's assets/images/ and Screenshots/ folders. The current scenario lab is a distinct runnable starter, not a recreation of the original 3D interface.
           </p>
         </section>
       </main>

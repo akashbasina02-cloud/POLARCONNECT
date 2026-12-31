@@ -1,0 +1,131 @@
+import { useEffect, useState } from 'react'
+
+const api = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const fieldSpecs = [
+  ['population','Population',1,500,1],
+  ['forecastDays','Forecast days',1,30,1],
+  ['outdoorTempC','Outdoor temperature (°C)',-90,30,.1],
+  ['waterProductionLitresPerDay','Water output (L/day)',0,100000,1],
+  ['generationCapacityKw','Generation capacity (kW)',0,10000,.1],
+  ['daysUntilResupply','Days until assumed resupply',1,365,1],
+]
+const flags = [['wornPipe','Simulated worn pipe'], ['poorInsulation','Simulated poor insulation'], ['coldStoreFault','Simulated cold-store fault']]
+const fmt = value => typeof value === 'number' ? value.toLocaleString() : value
+const initial = station => ({
+  stationId: station.id, population: station.defaults.population, forecastDays: 7,
+  outdoorTempC: station.defaults.outdoorTempC,
+  waterProductionLitresPerDay: station.defaults.waterProductionLitresPerDay,
+  generationCapacityKw: station.defaults.generationCapacityKw,
+  daysUntilResupply: station.defaults.daysUntilResupply,
+  wornPipe: false, poorInsulation: false, coldStoreFault: false,
+})
+
+async function getJSON(path, options) {
+  const response = await fetch(api + path, options)
+  if (!response.ok) {
+    let message = `API returned ${response.status}`
+    try { message = (await response.json()).error || message } catch { /* non-JSON response */ }
+    throw new Error(message)
+  }
+  return response.json()
+}
+
+export default function ScenarioLab() {
+  const [stations, setStations] = useState([])
+  const [inputs, setInputs] = useState(null)
+  const [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setError('')
+    getJSON('/api/stations', {signal: controller.signal})
+      .then(items => {
+        if (!Array.isArray(items) || !items.length) throw new Error('No station profiles returned')
+        setStations(items)
+        setInputs(initial(items[0]))
+      })
+      .catch(err => {
+        if (err.name !== 'AbortError') setError(`Cannot load synthetic station profiles. Start the backend and retry. (${err.message})`)
+      })
+    return () => controller.abort()
+  }, [attempt])
+
+  function update(key, value) {
+    setResult(null)
+    setInputs(old => ({...old, [key]: value}))
+  }
+
+  async function run(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    setResult(null)
+    try {
+      const response = await getJSON('/api/simulate', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(Object.fromEntries(Object.entries(inputs).map(([k,v]) =>
+          [k, fieldSpecs.some(([key]) => key === k) ? Number(v) : v])))
+      })
+      setResult(response)
+    } catch (err) { setError(`Simulation could not run: ${err.message}`) }
+    finally { setBusy(false) }
+  }
+
+  return <section className="section lab" id="scenario-lab">
+    <div className="lab-heading">
+      <div><p className="eyebrow">LIVE LOCAL API · SYNTHETIC DATA</p><h2>Scenario lab</h2></div>
+      <span className="lab-pill">{inputs ? 'API connected' : 'API connection required'}</span>
+    </div>
+    <p className="lead">Choose a station, change illustrative assumptions and inspect the daily resource forecast and threshold crossings. No connection to actual research stations.</p>
+    {error && <p role="alert" className="lab-error">{error}</p>}
+    {!inputs ? <div className="panel"><p>Start the Express backend on port 5000, then load the demo station profiles.</p><button type="button" onClick={() => setAttempt(n => n + 1)}>Retry connection</button></div> :
+      <form className="panel lab-form" onSubmit={run}>
+        <fieldset disabled={busy}>
+          <legend>Scenario inputs</legend>
+          <label>Station
+            <select value={inputs.stationId} onChange={e => {
+              setInputs(initial(stations.find(s => s.id === e.target.value))); setResult(null); setError('')
+            }}>
+              {stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <div className="lab-fields">{fieldSpecs.map(([key,label,min,max,step]) =>
+            <label key={key}>{label}<input required type="number" min={min} max={max} step={step} value={inputs[key]} onChange={e => update(key,e.target.value)} /></label>
+          )}</div>
+          <div className="lab-flags">{flags.map(([key,label]) =>
+            <label key={key}><input type="checkbox" checked={inputs[key]} onChange={e => update(key,e.target.checked)} />{label}</label>
+          )}</div>
+          <div className="lab-actions">
+            <button type="submit">{busy ? 'Running…' : 'Run scenario'}</button>
+            <button type="button" className="lab-secondary" onClick={() => {
+              setInputs(initial(stations.find(s => s.id === inputs.stationId))); setResult(null)
+            }}>Reset assumptions</button>
+          </div>
+        </fieldset>
+      </form>
+    }
+    {result && <div className="panel lab-result" aria-live="polite">
+      <div className="lab-heading"><h3>{result.station.name} · Day {result.input.forecastDays}</h3><span className={result.risks.length ? 'lab-risk-pill' : 'lab-pill'}>{result.riskCount} risk(s)</span></div>
+      <div className="lab-metrics">
+        {[['Power demand (kW)',result.forecast.projectedPowerDemandKw],['Water balance (L)',result.forecast.projectedWaterLitres],['Fuel balance (L)',result.forecast.projectedFuelLitres],['Food balance (meals)',result.forecast.projectedFoodMeals]].map(([label,value]) =>
+          <div className="card" key={label}><small>{label}</small><strong>{fmt(value)}</strong></div>
+        )}
+      </div>
+      <p>Resource reserve crossing before assumed resupply (within modeled horizon): <strong>{result.forecast.resupplyGapRisk ? 'Yes' : 'Not detected'}</strong>. Deliveries are not modeled. Negative balances indicate modeled shortage.</p>
+      <h4>Threshold crossings</h4>
+      {result.risks.length ? <ul className="lab-risks">{result.risks.map(risk =>
+        <li key={risk.system} className={risk.severity === 'critical' ? 'lab-critical' : 'lab-warning'}>
+          <strong>{risk.title} · Day {risk.firstCrossingDay}</strong> <small>({risk.severity})</small>
+          <p>{risk.detail}. {risk.rootCause}. {risk.suggestedResponse}.</p>
+        </li>
+      )}</ul> : <p>No modeled thresholds crossed in the selected forecast horizon.</p>}
+      <h4>Daily resource balances</h4>
+      <div className="lab-table" tabIndex="0"><table><thead><tr>{['Day','Water (L)','Fuel (L)','Food (meals)','Power margin (kW)'].map(x => <th key={x} scope="col">{x}</th>)}</tr></thead>
+      <tbody>{result.timeline.map(day => <tr key={day.day}>{[day.day,day.waterLitres,day.fuelLitres,day.foodMeals,day.powerMarginKw].map((x,i) => <td key={i}>{fmt(x)}</td>)}</tr>)}</tbody></table></div>
+      <p className="lab-disclaimer">{result.disclaimer}</p>
+    </div>}
+  </section>
+}
