@@ -1,4 +1,6 @@
-# How POLARCONNECT Works — Technical Flow
+# How POLARCONNECT Works — Technical Design
+
+> This document describes the broader digital-twin design, not every feature of the runnable local starter. The starter's implemented subset is described in the root README and source.
 
 ## A. Input layer
 

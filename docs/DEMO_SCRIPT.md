@@ -1,4 +1,6 @@
-# POLARCONNECT — 3 to 5 Minute Demo Script
+# POLARCONNECT — Earlier Prototype Demo Script
+
+> Historical walkthrough of the original dashboard captured in the screenshots. The current local starter supports the API-backed scenario inputs and forecast/risk table only; the 3D views, live monitoring and Plan A/B screens below are not part of that starter.
 
 ## 1. Opening
 “POLARCONNECT is a remote monitoring and predictive decision-support platform for Antarctic research stations. The main goal is to reduce maintenance workload so scientists can spend more time on research.”
