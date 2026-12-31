@@ -1,5 +1,5 @@
 {
-  "project": "POLARCONNECT \u2014 PS-60",
+  "project": "POLARCONNECT — PS-60",
   "preferred_cover": "assets/images/00-polarconnect-presentation-visual.png",
   "prototype_images": [
     "01-water-resource-forecast.png",
@@ -25,5 +25,12 @@
     "docs/IMAGE_DETAILS.md",
     "docs/DEMO_SCRIPT.md"
   ],
-  "note": "Documentation and images are included. Actual website source code was not supplied in this chat package."
+  "note": "Original full dashboard and 3D website source was not supplied; archived UI screenshots and design documents are preserved. A separate runnable starter includes an API-backed React/Vite scenario lab and heuristic Express forecast engine using synthetic inputs. Actual research-station data and controls are not connected.",
+  "starter": {
+    "frontend": "frontend/",
+    "backend": "backend/",
+    "tests": "backend/test/simulation.test.js",
+    "type": "synthetic scenario lab",
+    "limitations": "No original 3D dashboard, validated prediction, live sensors or real controls."
+  }
 }
