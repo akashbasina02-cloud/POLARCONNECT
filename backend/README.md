@@ -1,114 +1,45 @@
-# POLARCONNECT Backend
+# POLARCONNECT API — Local synthetic starter
 
-Small Node.js/Express backend for the POLARCONNECT PS-60 prototype.
-
-## Features
-
-- Maitri and Bharati station profiles
-- health check
-- station data API
-- scenario simulation API
-- basic resource/risk forecasting
-- prototype root-cause explanations
-- in-memory maintenance log
-
-## Install
+Requires Node.js 20+.
 
 ```bash
-npm install
+npm ci
+npm start
+npm test
 ```
 
-## Run
+Default URL: `http://localhost:5000`. Optional backend `.env`: `PORT=5000` and `FRONTEND_ORIGIN=http://localhost:5173`. No external services or credentials are required.
 
-```bash
-npm run dev
-```
+| Method | Path | Function |
+|---|---|---|
+| GET | /api/health | Service status |
+| GET | /api/stations | List illustrative station profiles |
+| GET | /api/stations/:stationId | One profile |
+| POST | /api/simulate | Validate and forecast a synthetic scenario |
+| GET / POST | /api/maintenance | Read/add demonstration in-memory entries |
 
-Default backend URL:
+## Simulation request
 
-```text
-http://localhost:5000
-```
+Optional values default to a synthetic station baseline. The station ID must be maitri or bharati; numeric inputs must be finite JSON numbers rather than numeric strings. All switches are booleans.
 
-## API Endpoints
+| Field | Range |
+|---|---|
+| population | whole number 1–500 |
+| forecastDays | whole number 1–30 |
+| outdoorTempC | −90 to 30 |
+| waterProductionLitresPerDay | 0–100000 |
+| generationCapacityKw | 0–10000 |
+| daysUntilResupply | whole number 1–365 |
+| wornPipe / poorInsulation / coldStoreFault | true or false |
 
-### Health
-
-```http
-GET /api/health
-```
-
-### Stations
-
-```http
-GET /api/stations
-GET /api/stations/maitri
-GET /api/stations/bharati
-```
-
-### Simulation
-
-```http
-POST /api/simulate
-Content-Type: application/json
-```
-
-Example body:
+Example:
 
 ```json
-{
-  "stationId": "maitri",
-  "population": 30,
-  "forecastDays": 7,
-  "outdoorTempC": -28,
-  "waterProductionLitresPerDay": 3000,
-  "generationCapacityKw": 230,
-  "daysUntilResupply": 14,
-  "wornPipe": true,
-  "poorInsulation": true,
-  "coldStoreFault": false
-}
+{"stationId":"maitri","population":36,"forecastDays":7,"waterProductionLitresPerDay":3000,"wornPipe":true}
 ```
 
-The response includes:
+The response contains validated inputs, thresholds, daily balances including day zero, end-horizon metrics, first crossing day, risk explanations, resource endurance and a simple within-horizon resupply indicator. A negative balance shows modeled unmet demand only. Input errors return HTTP 400.
 
-- projected power demand
-- projected water reserve
-- projected fuel reserve
-- projected food stock
-- resource endurance
-- detected risks
-- root-cause explanation
-- suggested response
+## Tests and scope
 
-### Maintenance Log
-
-```http
-GET /api/maintenance
-POST /api/maintenance
-```
-
-Example POST body:
-
-```json
-{
-  "system": "water",
-  "action": "Inspected pipe W-01",
-  "notes": "Leak isolated during simulation",
-  "status": "completed"
-}
-```
-
-## Important
-
-The included forecasting formulas are **prototype/demo logic**, not validated engineering models.
-
-A real deployment should integrate:
-- live sensors
-- BMCS/BMS/PLC data
-- latest weather input
-- validated station thresholds
-- historical time-series storage
-- confidence-aware predictive models
-- rolling re-forecasting
-- authenticated operator actions
+`npm test` exercises the pure forecast function with Node's built-in runner; no server or external data is needed. This is not a calibrated Antarctic model. No real telemetry, equipment controls, delivery simulation, trained ML, authentication or persistent storage is implemented.
