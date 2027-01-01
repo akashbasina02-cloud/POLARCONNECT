@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test src/scenarioExport.test.js",
-    "preview": "vite preview"
+    "test": "node --test src/*.test.js",
+    "preview": "vite preview",
+    "build:demo": "VITE_STATIC_DEMO=1 vite build --base=/POLARCONNECT/"
   },
   "dependencies": {
     "react": "^18.3.1",
