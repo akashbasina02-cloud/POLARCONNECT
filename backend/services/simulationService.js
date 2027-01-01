@@ -140,3 +140,49 @@ export function simulateScenario(station, input = {}) {
     disclaimer: 'Synthetic prototype simulation only. Daily heuristic estimates are not calibrated engineering forecasts or real operating guidance. The model does not simulate deliveries, storage capacity, or actual controls.'
   }
 }
+
+// Same station and daily horizon are required, so every compared row aligns.
+// Deltas are signed candidate minus baseline; a missing crossing is null.
+export function compareScenarios(station, request) {
+  if (!request || Array.isArray(request) || typeof request !== 'object') {
+    throw new SimulationInputError('A JSON comparison object is required')
+  }
+  const forecastDays = numberField(request, 'forecastDays', 7, 1, 30, true)
+  for (const key of ['baseline', 'candidate']) {
+    const plan = request[key]
+    if (!plan || Array.isArray(plan) || typeof plan !== 'object') {
+      throw new SimulationInputError(`${key} must be a JSON object`)
+    }
+    if (Object.hasOwn(plan, 'stationId') || Object.hasOwn(plan, 'forecastDays')) {
+      throw new SimulationInputError(`${key} must not specify stationId or forecastDays; use the shared values`)
+    }
+  }
+  const baseline = simulateScenario(station, {...request.baseline, forecastDays})
+  const candidate = simulateScenario(station, {...request.candidate, forecastDays})
+  const timelineDeltas = candidate.timeline.map((day, i) => ({
+    day: day.day,
+    waterLitres: day.waterLitres - baseline.timeline[i].waterLitres,
+    fuelLitres: day.fuelLitres - baseline.timeline[i].fuelLitres,
+    foodMeals: day.foodMeals - baseline.timeline[i].foodMeals,
+    powerDemandKw: round(day.powerDemandKw - baseline.timeline[i].powerDemandKw),
+    powerMarginKw: round(day.powerMarginKw - baseline.timeline[i].powerMarginKw),
+  }))
+  const riskChanges = ['power', 'water', 'fuel', 'food'].map(system => {
+    const before = baseline.risks.find(r => r.system === system)
+    const after = candidate.risks.find(r => r.system === system)
+    return {
+      system,
+      status: before ? (after ? 'persisting' : 'resolved') : (after ? 'introduced' : 'unchanged'),
+      baselineSeverity: before?.severity ?? null,
+      candidateSeverity: after?.severity ?? null,
+      baselineCrossingDay: before?.firstCrossingDay ?? null,
+      candidateCrossingDay: after?.firstCrossingDay ?? null,
+      crossingDayDelta: before && after ? after.firstCrossingDay - before.firstCrossingDay : null,
+    }
+  })
+  return {
+    schemaVersion: 1, station: baseline.station, forecastDays,
+    baseline, candidate, timelineDeltas, endDeltas: timelineDeltas.at(-1), riskChanges,
+    disclaimer: 'Synthetic scenario comparison only. Deltas are candidate minus baseline; a resolved risk means no crossing within the selected horizon, not a real operational improvement.',
+  }
+}
