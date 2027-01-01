@@ -25,11 +25,12 @@
     "docs/IMAGE_DETAILS.md",
     "docs/DEMO_SCRIPT.md"
   ],
-  "note": "Original full dashboard and 3D website source was not supplied; archived UI screenshots and design documents are preserved. A separate runnable starter includes an API-backed React/Vite scenario lab and heuristic Express forecast engine using synthetic inputs. Actual research-station data and controls are not connected.",
+  "note": "Original full dashboard and 3D website source was not supplied; archived UI screenshots and design documents are preserved. A separate runnable starter includes an API-backed React/Vite scenario lab and heuristic Express forecast engine using synthetic inputs, including aligned baseline/candidate comparisons and CSV export. Actual research-station data and controls are not connected.",
   "starter": {
     "frontend": "frontend/",
     "backend": "backend/",
-    "tests": "backend/test/simulation.test.js",
+    "tests": ["backend/test/simulation.test.js", "backend/test/comparison-api.test.js", "frontend/src/scenarioExport.test.js"],
+    "verification_workflow": ".github/workflows/verify.yml",
     "type": "synthetic scenario lab",
     "limitations": "No original 3D dashboard, validated prediction, live sensors or real controls."
   }
