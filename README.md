@@ -1,5 +1,10 @@
 # POLARCONNECT | Antarctic Station Decision-Support Prototype
 
+<p align="center"><a href="#run-the-local-starter"><img src="readme-overview.svg" width="100%" alt="POLARCONNECT: 02 Station profiles; 14 Tests passed; 30 Max forecast days"/></a></p>
+
+[![Try: Quick start](https://img.shields.io/badge/Try-Quick%20start-16A085?style=for-the-badge)](#run-the-local-starter) [![Inspect: Forecast API](https://img.shields.io/badge/Inspect-Forecast%20API-7C3AED?style=for-the-badge)](backend/README.md) [![CI: Verified run](https://img.shields.io/badge/CI-Verified%20run-DB2777?style=for-the-badge)](https://github.com/akashbasina02-cloud/POLARCONNECT/actions/runs/53115067512)
+
+
 [![React](https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge&logo=react&logoColor=152839)](frontend/)
 [![Node.js](https://img.shields.io/badge/Backend-Node.js-539E43?style=for-the-badge&logo=node.js&logoColor=white)](backend/)
 [![Scenario Lab](https://img.shields.io/badge/Demo-Scenario_Lab-1594BD?style=for-the-badge)](#run-the-local-starter)
