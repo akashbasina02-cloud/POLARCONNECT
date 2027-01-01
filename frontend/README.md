@@ -7,8 +7,8 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Local development and `npm run preview` proxy `/api` to `http://localhost:5000`. The scenario lab fetches sample station profiles, validates form values and requests daily scenario forecasts; connection failures are shown in the interface.
+Open the URL printed by Vite. Local development and `npm run preview` proxy `/api` to `http://localhost:5000`. The scenario lab fetches sample station profiles, validates form values and requests daily scenario forecasts; connection failures are shown in the interface. Run a forecast and pin it as baseline, edit the assumptions without changing the station or horizon, then run a candidate to compare resource balances and risk transitions. Download numeric single-run or aligned comparison CSV output for analysis.
 
-`npm run build` creates the frontend bundle. It still needs the running API. For a separately hosted frontend, configure public `VITE_API_BASE_URL` and backend CORS `FRONTEND_ORIGIN`.
+`npm test` checks both CSV formats. `npm run build` creates the frontend bundle. It still needs the running API. For a separately hosted frontend, configure public `VITE_API_BASE_URL` and backend CORS `FRONTEND_ORIGIN`.
 
 Original dashboard/3D screenshots are historical documentation; this runnable starter is not the earlier website implementation. All station data and fault assumptions are illustrative.
