@@ -1,5 +1,5 @@
 {
-  "project": "POLARCONNECT — PS-60",
+  "project": "POLARCONNECT \u2014 PS-60",
   "preferred_cover": "assets/images/00-polarconnect-presentation-visual.png",
   "prototype_images": [
     "01-water-resource-forecast.png",
@@ -23,15 +23,23 @@
     "README.md",
     "docs/HOW_POLARCONNECT_WORKS.md",
     "docs/IMAGE_DETAILS.md",
-    "docs/DEMO_SCRIPT.md"
+    "docs/DEMO_SCRIPT.md",
+    "data/weather/README.md"
   ],
-  "note": "Original full dashboard and 3D website source was not supplied; archived UI screenshots and design documents are preserved. A separate runnable starter includes an API-backed React/Vite scenario lab and heuristic Express forecast engine using synthetic inputs, including aligned baseline/candidate comparisons and CSV export. Actual research-station data and controls are not connected.",
+  "note": "Original full dashboard and 3D website source was not supplied; archived UI screenshots and design documents are preserved. A separate runnable starter includes an API-backed React/Vite scenario lab and heuristic Express forecast engine using synthetic inputs, including aligned baseline/candidate comparisons and CSV export. Actual research-station data and controls are not connected. The revised starter includes independent NOAA historical reference observations with chronological hindcasting; resource telemetry remains synthetic.",
   "starter": {
     "frontend": "frontend/",
     "backend": "backend/",
-    "tests": ["backend/test/simulation.test.js", "backend/test/comparison-api.test.js", "frontend/src/scenarioExport.test.js"],
+    "tests": [
+      "backend/test/simulation.test.js",
+      "backend/test/comparison-api.test.js",
+      "frontend/src/scenarioExport.test.js",
+      "frontend/src/weatherAnalysis.test.js"
+    ],
     "verification_workflow": ".github/workflows/verify.yml",
-    "type": "synthetic scenario lab",
-    "limitations": "No original 3D dashboard, validated prediction, live sensors or real controls."
+    "type": "measured weather evidence + synthetic scenario lab",
+    "limitations": "No original 3D dashboard, validated prediction, live sensors or real controls.",
+    "static_demo": "https://akashbasina02-cloud.github.io/POLARCONNECT/",
+    "weather_observations": 2684
   }
 }

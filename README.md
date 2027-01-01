@@ -1,8 +1,8 @@
 # POLARCONNECT | Antarctic Station Decision-Support Prototype
 
-<p align="center"><a href="#run-the-local-starter"><img src="readme-overview.svg" width="100%" alt="POLARCONNECT: 02 Station profiles; 14 Tests passed; 30 Max forecast days"/></a></p>
+<p align="center"><a href="#run-the-local-starter"><img src="readme-overview.svg" width="100%" alt="POLARCONNECT: 02 Station profiles; 18 Automated tests; 30 Max forecast days"/></a></p>
 
-[![Try: Quick start](https://img.shields.io/badge/Try-Quick%20start-16A085?style=for-the-badge)](#run-the-local-starter) [![Inspect: Forecast API](https://img.shields.io/badge/Inspect-Forecast%20API-7C3AED?style=for-the-badge)](backend/README.md) [![CI: Verified run](https://img.shields.io/badge/CI-Verified%20run-DB2777?style=for-the-badge)](https://github.com/akashbasina02-cloud/POLARCONNECT/actions/runs/53115067512)
+[![Open live demo](https://img.shields.io/badge/Open-Live%20demo-16A085?style=for-the-badge)](https://akashbasina02-cloud.github.io/POLARCONNECT/) [![Try: Quick start](https://img.shields.io/badge/Try-Quick%20start-16A085?style=for-the-badge)](#run-the-local-starter) [![Inspect: Forecast API](https://img.shields.io/badge/Inspect-Forecast%20API-7C3AED?style=for-the-badge)](backend/README.md) [![CI: Verified run](https://img.shields.io/badge/CI-Verified%20run-DB2777?style=for-the-badge)](https://github.com/akashbasina02-cloud/POLARCONNECT/actions/runs/53183247694)
 
 
 [![React](https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge&logo=react&logoColor=152839)](frontend/)
@@ -16,12 +16,28 @@
 
 The project originated as a digital-twin concept for Maitri and Bharati: severe weather, limited resupply, and interconnected station systems motivate a unified operator-assistance interface. The goal is to make developing resource risks more understandable and reduce avoidable monitoring effort.
 
-**What is in this repository?** A runnable *starter edition* with a React/Vite scenario lab connected to a Node.js/Express forecasting API, synthetic inputs, and unit tests; plus screenshots and design documentation from the earlier, richer prototype. The original website source was not included. This starter is a separate implementation, not a reproduction of the original 3D dashboard.
+**What is in this repository?** A runnable *starter edition* with a measured-weather evidence lab plus a React/Vite scenario lab connected to a Node.js/Express forecasting API, synthetic resource inputs, and automated tests; plus screenshots and design documentation from the earlier, richer prototype. The original website source was not included. This starter is a separate implementation, not a reproduction of the original 3D dashboard.
+
+## Measured-weather evidence lab — new
+
+**2,684 quality-filtered daily mean air temperatures** from NOAA NCEI's GHCN-Daily station archive, January 2022 – December 2025. The weather records are measured observations from Novolazarevskaya and Progress, explicitly labeled independent reference locations for illustrative Maitri and Bharati scenarios. They are **not** official measurements from those two Indian research stations, and not live data.
+
+| Reference site | Valid observations | Training 2022–23 | Validation pairs 2024 | Held-out pairs 2025 | Held-out MAE (selected blend / persistence) |
+|---|---:|---:|---:|---:|---:|
+| Novolazarevskaya | 1,366 | 692 | 305 | 332 | 1.86 / 1.97 °C |
+| Progress | 1,318 | 674 | 275 | 311 | 2.31 / 2.46 °C |
+
+Train monthly averages on 2022–23. Compare persistence, climatology and three fixed weighted blends on 2024 using one-day MAE. Hold 2025 back from model selection: the winning blend at both locations was 75% previous-day temperature plus 25% training-month mean. Each evaluation predicts the next day only when both temperatures exist. It is a historical hindcast using the preceding observed day, not a multi-day live forecast. No imputation, no calibrated energy forecast, and no claim of climate-model performance.
+
+The weather lab displays a south-polar reference-site schematic, measured-versus-hindcast lines, model comparison and selectable dates. Click **Use observed temperature in scenario** to transfer the historical value into a separately labeled fictional station simulation; this holds weather constant, with synthetic resource baselines and no physical validation.
+
+[Weather provenance and original data extracts](data/weather/README.md) · [Parser and forecasting code](frontend/src/weatherAnalysis.js) · [Regression tests](frontend/src/weatherAnalysis.test.js)
 
 ## What works in the local starter
 
 | Layer | Implemented functionality |
 |---|---|
+| Measured weather | Independent NOAA observations with chronological one-day hindcast, chart, and explicit scenario input transfer |
 | Station profiles | Maitri and Bharati **illustrative** baseline assumptions |
 | Scenario lab | Select a station, modify population, forecast duration, temperature, water output, generation and resupply assumptions |
 | Fault variables | Toggle simulated pipe leakage, poor insulation and cold-store loss |
@@ -33,7 +49,7 @@ The project originated as a digital-twin concept for Maitri and Bharati: severe 
 | Maintenance endpoint | In-memory demo log; separate API, not connected to real maintenance |
 | Tests | Node unit, HTTP route and CSV tests; frontend production build |
 
-The model is a deterministic, transparent heuristic. **It is not a trained AI model, calibrated scientific forecast, or safety system.** All values are synthetic and not official station data.
+The model is a deterministic, transparent heuristic. **It is not a trained AI model, calibrated scientific forecast, or safety system.** Resource quantities and equipment assumptions remain synthetic; the separate measured weather lab is historical reference evidence only.
 
 ## Run the local starter
 
@@ -66,13 +82,22 @@ Open the URL shown by Vite (normally `http://localhost:5173`). The local fronten
 
 A resolved risk means it is not detected inside the selected modeled horizon; it is not proof of actual safety or prevention.
 
-The dev server and preview use a local proxy. A separately deployed frontend needs a running API, a public `VITE_API_BASE_URL`, and matching backend CORS configuration (`FRONTEND_ORIGIN`). A static GitHub Pages deployment alone does not provide the Express API. No external API credentials are needed for this demo.
+The dev server and preview use a local proxy. A separately deployed frontend needs a running API, a public `VITE_API_BASE_URL`, and matching backend CORS configuration (`FRONTEND_ORIGIN`). The static demo explicitly uses the same pure synthetic calculation engine in the browser, rather than claiming a hosted Express API. Build it with:
+
+```bash
+cd frontend
+npm ci
+npm run build:demo
+npm run preview -- --base=/POLARCONNECT/
+```
+
+Open the /POLARCONNECT/ path shown by Vite. The [live GitHub Pages demo](https://akashbasina02-cloud.github.io/POLARCONNECT/) uses this subpath and runs the same synthetic engine entirely in the browser; no external API credentials are required.
 
 ### Verification
 
-Local execution on Node 24: 10 pure forecast/comparison tests, two HTTP route tests and two CSV export tests passed; the Vite production build succeeded (31 modules). An independent smoke check through the actual Express entrypoint passed for health, station listing, the single and comparison routes, and six malformed comparison requests. The current starter is tested as a local API and build; complete interactive browser testing and the historic 3D website were not verified. The local frontend build check used a source checkout excluding archived image assets.
+Local execution on Node 24: 10 pure forecast/comparison tests, two HTTP route tests and two CSV export tests and four measured-weather regression tests passed; the Vite production and static demo builds succeeded (37 modules). An independent smoke check through the actual Express entrypoint passed for health, station listing, the single and comparison routes, and six malformed comparison requests. The hosted static edition was also tested in Chrome: switching to Progress, replaying 2025-07-01, applying the −20.3 °C observation to the synthetic Bharati scenario, running a seven-day forecast, pinning a baseline, enabling a worn-pipe fault and comparing the result. The historic 3D website and real station control are not implemented or verified. The updated frontend builds included the retained public cover asset.
 
-The [verification workflow](.github/workflows/verify.yml) runs clean dependency installs, backend tests, CSV tests and the frontend production build on GitHub Actions. A passing CI badge should only be considered evidence once an actual workflow run succeeds.
+The [verification workflow](.github/workflows/verify.yml) runs clean dependency installs, backend tests, CSV and weather tests and the frontend production and static demo builds on GitHub Actions. A passing CI badge should only be considered evidence once an actual workflow run succeeds.
 
 ```bash
 cd backend
@@ -108,6 +133,8 @@ See [API documentation](backend/README.md) for routes and limits. Use [demo data
 
 ## Architecture
 
+The weather panel parses the archived NOAA fixed-width files and computes chronological historical hindcasts locally; the user may explicitly transfer one reference temperature into the separate synthetic engine. The backend API is preserved for local runs, while the hosted mode uses the shared calculation functions without a remote backend.
+
 ```
 Synthetic station profile + validated user inputs
                      |
@@ -141,13 +168,14 @@ The 00 cover visual is a generated presentation concept; the numbered images doc
 - [Frontend](frontend/) — Vite / React interface, including [ScenarioLab](frontend/src/ScenarioLab.jsx)
 - [Backend](backend/) — Express routes and transparent forecast model
 - [Scenario tests](backend/test/simulation.test.js) — unit tests for deterministic forecasting
-- [Synthetic data](data/) — station profiles, sample readings, weather, thresholds and scenarios
+- [Synthetic data](data/) — station profiles, sample readings, thresholds and scenarios
+- [Measured weather archive](data/weather/) — two independent reference sites, immutable snapshots and documented provenance
 - [Technical documentation](docs/) — original concept and visual walkthroughs
 - [Development screenshots](Screenshots/) — preserved historical project evidence
 
 ## Limitations and responsible use
 
-- The simulation uses fictional baseline quantities and simple arithmetic; no official station telemetry, hardware, live weather, validated prediction, or real controls.
+- The simulation uses fictional baseline quantities and simple arithmetic; no official Maitri/Bharati resource telemetry, hardware, live weather, validated resource prediction, or real controls. Archived NOAA observations are from separate reference sites.
 - Daily forecast does not account for actual deliveries, storage capacity, uncertainty, physical interactions, or station operating procedures. Resupply indicator is a simple comparison within the modeled horizon.
 - The original 3D visualization, cutaways, research-capacity plan views, learned anomaly models and edge-based integration are design goals/evidence from the earlier prototype, not part of this starter. The current A/B comparison is limited to the same-station heuristic resource model.
 - Maintenance data is an unauthenticated, in-memory demonstration and is lost when the backend restarts.
