@@ -1,3 +1,5 @@
+import {useState} from 'react'
+import WeatherLab from './WeatherLab.jsx'
 import SystemCard from './components/SystemCard.jsx'
 import Workflow from './components/Workflow.jsx'
 import ScenarioLab from './ScenarioLab.jsx'
@@ -16,6 +18,7 @@ const systems = [
 ]
 
 export default function App() {
+  const [weatherPreset,setWeatherPreset]=useState(null)
   return (
     <>
       <header>
@@ -33,13 +36,14 @@ export default function App() {
             <h1>POLARCONNECT</h1>
             <h2>More research time through smarter station operations.</h2>
             <p>
-              A research-station digital-twin concept, documented with original prototype screenshots. This local edition provides a simple, synthetic API-backed scenario lab for exploring resource balances and threshold risks.
+              A research-station digital-twin concept, documented with original prototype screenshots. This edition combines archived measured Antarctic weather with a clearly separate synthetic station scenario lab for exploring resource balances and threshold risks.
             </p>
           </div>
           <img src={`${import.meta.env.BASE_URL}images/polarconnect-cover.png`} alt="POLARCONNECT project visual" />
         </section>
 
-        <ScenarioLab />
+        <WeatherLab onApply={preset=>{setWeatherPreset(preset);document.getElementById("scenario-lab")?.scrollIntoView({behavior:"smooth"})}} />
+        <ScenarioLab weatherPreset={weatherPreset} />
 
         <section className="section">
           <h2>Main Objective</h2>

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import {stations as localStations} from '../../backend/data/stations.js'
+import {simulateScenario,compareScenarios} from '../../backend/services/simulationService.js'
 import { downloadScenarioCSV } from './scenarioExport.js'
 
+const offline = import.meta.env.VITE_STATIC_DEMO === '1'
 const api = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const fieldSpecs = [
   ['population','Population',1,500,1],
@@ -28,6 +31,13 @@ const initial = station => ({
 })
 
 async function getJSON(path, options) {
+  if (offline) {
+    if(path==='/api/stations') return Object.values(localStations)
+    const body=JSON.parse(options.body)
+    const station=localStations[body.stationId]
+    if(!station) throw Error('Unknown synthetic station')
+    return path==='/api/simulate/compare' ? compareScenarios(station,body) : simulateScenario(station,body)
+  }
   const response = await fetch(api + path, options)
   if (!response.ok) {
     let message = `API returned ${response.status}`
@@ -37,7 +47,7 @@ async function getJSON(path, options) {
   return response.json()
 }
 
-export default function ScenarioLab() {
+export default function ScenarioLab({weatherPreset}) {
   const [stations, setStations] = useState([])
   const [inputs, setInputs] = useState(null)
   const [result, setResult] = useState(null)
@@ -46,6 +56,7 @@ export default function ScenarioLab() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [weatherNote, setWeatherNote] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -62,7 +73,17 @@ export default function ScenarioLab() {
     return () => controller.abort()
   }, [attempt])
 
+  useEffect(()=>{
+    if(!weatherPreset||!stations.length) return
+    const station=stations.find(s=>s.id===weatherPreset.stationId)
+    if(!station) return
+    setInputs(old=>({...((old?.stationId===station.id)?old:initial(station)),outdoorTempC:weatherPreset.tempC}))
+    setBaseline(old=>old?.station.id===station.id?old:null)
+    setResult(null);setComparison(null);setError('')
+    setWeatherNote(`Historical reference: ${weatherPreset.site}, ${weatherPreset.date}, ${weatherPreset.tempC} °C. Assumed constant in the fictional station forecast.`)
+  },[weatherPreset,stations])
   function update(key, value) {
+    if(key==='outdoorTempC')setWeatherNote('')
     setResult(null)
     setComparison(null)
     if (key === 'forecastDays' && Number(value) !== baseline?.input.forecastDays) setBaseline(null)
@@ -95,8 +116,8 @@ export default function ScenarioLab() {
 
   return <section className="section lab" id="scenario-lab">
     <div className="lab-heading">
-      <div><p className="eyebrow">LIVE LOCAL API · SYNTHETIC DATA</p><h2>Scenario lab</h2></div>
-      <span className="lab-pill">{inputs ? 'API connected' : 'API connection required'}</span>
+      <div><p className="eyebrow">{offline ? "LOCAL BROWSER ENGINE · SYNTHETIC DATA" : "LIVE LOCAL API · SYNTHETIC DATA"}</p><h2>Scenario lab</h2></div>
+      <span className="lab-pill">{inputs ? (offline?'Offline demo ready':'API connected') : 'API connection required'}</span>
     </div>
     <p className="lead">Choose a station, change illustrative assumptions and inspect the daily resource forecast and threshold crossings. No connection to actual research stations.</p>
     {error && <p role="alert" className="lab-error">{error}</p>}
@@ -106,7 +127,7 @@ export default function ScenarioLab() {
           <legend>Scenario inputs</legend>
           <label>Station
             <select value={inputs.stationId} onChange={e => {
-              setInputs(initial(stations.find(s => s.id === e.target.value))); setResult(null); setBaseline(null); setComparison(null); setError('')
+              setWeatherNote('');setInputs(initial(stations.find(s => s.id === e.target.value))); setResult(null); setBaseline(null); setComparison(null); setError('')
             }}>
               {stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
@@ -114,6 +135,7 @@ export default function ScenarioLab() {
           <div className="lab-fields">{fieldSpecs.map(([key,label,min,max,step]) =>
             <label key={key}>{label}<input required type="number" min={min} max={max} step={step} value={inputs[key]} onChange={e => update(key,e.target.value)} /></label>
           )}</div>
+          {weatherNote && <p role="status" className="lab-baseline">{weatherNote}</p>}
           <div className="lab-flags">{flags.map(([key,label]) =>
             <label key={key}><input type="checkbox" checked={inputs[key]} onChange={e => update(key,e.target.checked)} />{label}</label>
           )}</div>
@@ -124,7 +146,7 @@ export default function ScenarioLab() {
           <div className="lab-actions">
             <button type="submit">{busy ? 'Running…' : baseline ? 'Compare with baseline' : 'Run scenario'}</button>
             <button type="button" className="lab-secondary" onClick={() => {
-              setInputs(initial(stations.find(s => s.id === inputs.stationId))); setResult(null); setBaseline(null); setComparison(null)
+              setWeatherNote('');setInputs(initial(stations.find(s => s.id === inputs.stationId))); setResult(null); setBaseline(null); setComparison(null)
             }}>Reset assumptions</button>
             {baseline && <button type="button" className="lab-secondary" onClick={() => {
               setBaseline(null); setComparison(null)

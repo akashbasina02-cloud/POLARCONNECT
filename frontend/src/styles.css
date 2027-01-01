@@ -100,3 +100,17 @@ footer { border-top: 1px solid rgba(255,255,255,.1); padding: 30px 0 45px; color
 .lab-comparison .risk-resolved { color:#5ae2b5; font-weight:bold; }
 .lab-comparison .risk-persisting { color:#efbb75; }
 @media(max-width:550px) { .lab-comparison { padding:12px; } }
+
+/* Historical measured-weather evidence, deliberately separate from fictional plant inputs. */
+.weather-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px}
+.weather-map svg{width:100%;max-width:230px;display:block;margin:auto}
+.weather-map button{margin:5px 6px 0 0}
+.weather-metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0}
+.weather-evidence table th:first-child{text-align:left}
+.weather-trace{margin-top:16px}
+.weather-trace svg{display:block;width:100%;max-height:280px;background:#0c1a2a;border-radius:8px;margin:12px 0}
+.weather-trace select{padding:9px 12px;border-radius:8px;border:1px solid #395a71;color:#d4e6ef;background:#07111f;font:inherit;margin-left:8px}
+.weather-legend span{margin-right:18px;color:#67d5ed}
+.weather-legend span+span{color:#c5a3ff}
+.weather-lab a{color:#67d5ed}
+@media(max-width:750px){.weather-layout{grid-template-columns:1fr}.weather-metrics{grid-template-columns:1fr}.weather-trace{padding:15px}}
