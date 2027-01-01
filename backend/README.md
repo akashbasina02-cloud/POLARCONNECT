@@ -16,6 +16,7 @@ Default URL: `http://localhost:5000`. Optional backend `.env`: `PORT=5000` and `
 | GET | /api/stations | List illustrative station profiles |
 | GET | /api/stations/:stationId | One profile |
 | POST | /api/simulate | Validate and forecast a synthetic scenario |
+| POST | /api/simulate/compare | Compare two plans under a shared station and forecast horizon |
 | GET / POST | /api/maintenance | Read/add demonstration in-memory entries |
 
 ## Simulation request
@@ -40,6 +41,23 @@ Example:
 
 The response contains validated inputs, thresholds, daily balances including day zero, end-horizon metrics, first crossing day, risk explanations, resource endurance and a simple within-horizon resupply indicator. A negative balance shows modeled unmet demand only. Input errors return HTTP 400.
 
+## Scenario comparison request
+
+Both `baseline` and `candidate` must be JSON objects. Place the station ID and forecast horizon at the top level, not in the nested plans. Other fields use the same validation/defaults as a single scenario.
+
+```json
+{"stationId":"maitri","forecastDays":7,"baseline":{},"candidate":{"population":36,"waterProductionLitresPerDay":3000,"wornPipe":true}}
+```
+
+Response schema version 1:
+
+- `baseline` and `candidate`: complete single-scenario forecasts with validated assumptions.
+- `timelineDeltas`: signed candidate-minus-baseline values for every day including day zero; `endDeltas` is its final row.
+- `riskChanges`: one record per resource or power risk with status, baseline/candidate severity and crossing day. A missing crossing is `null`. Crossing-day delta is computed only when both plans cross a threshold.
+- `disclaimer`: educational use and interpretation caveat.
+
+The example introduces a modeled water reserve crossing on day 5 and reduces the end-day water balance by 30,380 L. Input errors return HTTP 400. No deliveries or physical intervention are simulated.
+
 ## Tests and scope
 
-`npm test` exercises the pure forecast function with Node's built-in runner; no server or external data is needed. This is not a calibrated Antarctic model. No real telemetry, equipment controls, delivery simulation, trained ML, authentication or persistent storage is implemented.
+`npm test` exercises 10 forecast/comparison cases and two HTTP route tests on an ephemeral local port with Node's built-in runner; no manually started server or external data is needed. This is not a calibrated Antarctic model. No real telemetry, equipment controls, delivery simulation, trained ML, authentication or persistent storage is implemented.
