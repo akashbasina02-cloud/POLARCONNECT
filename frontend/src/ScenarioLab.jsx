@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { downloadScenarioCSV } from './scenarioExport.js'
 
 const api = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const fieldSpecs = [
@@ -11,6 +12,12 @@ const fieldSpecs = [
 ]
 const flags = [['wornPipe','Simulated worn pipe'], ['poorInsulation','Simulated poor insulation'], ['coldStoreFault','Simulated cold-store fault']]
 const fmt = value => typeof value === 'number' ? value.toLocaleString() : value
+const signed = value => value > 0 ? '+' + fmt(value) : fmt(value)
+const planOnly = ({stationId, forecastDays, ...plan}) => plan
+const comparisonMetrics = [
+  ['waterLitres','Water (L)'], ['fuelLitres','Fuel (L)'], ['foodMeals','Food (meals)'],
+  ['powerDemandKw','Power demand (kW)'], ['powerMarginKw','Power margin (kW)'],
+]
 const initial = station => ({
   stationId: station.id, population: station.defaults.population, forecastDays: 7,
   outdoorTempC: station.defaults.outdoorTempC,
@@ -34,6 +41,8 @@ export default function ScenarioLab() {
   const [stations, setStations] = useState([])
   const [inputs, setInputs] = useState(null)
   const [result, setResult] = useState(null)
+  const [baseline, setBaseline] = useState(null)
+  const [comparison, setComparison] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -55,6 +64,8 @@ export default function ScenarioLab() {
 
   function update(key, value) {
     setResult(null)
+    setComparison(null)
+    if (key === 'forecastDays' && Number(value) !== baseline?.input.forecastDays) setBaseline(null)
     setInputs(old => ({...old, [key]: value}))
   }
 
@@ -63,13 +74,21 @@ export default function ScenarioLab() {
     setBusy(true)
     setError('')
     setResult(null)
+    setComparison(null)
     try {
-      const response = await getJSON('/api/simulate', {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify(Object.fromEntries(Object.entries(inputs).map(([k,v]) =>
-          [k, fieldSpecs.some(([key]) => key === k) ? Number(v) : v])))
+      const candidate = Object.fromEntries(Object.entries(inputs).map(([k,v]) =>
+        [k, fieldSpecs.some(([key]) => key === k) ? Number(v) : v]))
+      const body = baseline ? {
+        stationId: candidate.stationId, forecastDays: candidate.forecastDays,
+        baseline: planOnly(baseline.input), candidate: planOnly(candidate)
+      } : candidate
+      const response = await getJSON(baseline ? '/api/simulate/compare' : '/api/simulate', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
       })
-      setResult(response)
+      if (baseline) {
+        setComparison(response)
+        setResult(response.candidate)
+      } else setResult(response)
     } catch (err) { setError(`Simulation could not run: ${err.message}`) }
     finally { setBusy(false) }
   }
@@ -87,7 +106,7 @@ export default function ScenarioLab() {
           <legend>Scenario inputs</legend>
           <label>Station
             <select value={inputs.stationId} onChange={e => {
-              setInputs(initial(stations.find(s => s.id === e.target.value))); setResult(null); setError('')
+              setInputs(initial(stations.find(s => s.id === e.target.value))); setResult(null); setBaseline(null); setComparison(null); setError('')
             }}>
               {stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
@@ -98,17 +117,54 @@ export default function ScenarioLab() {
           <div className="lab-flags">{flags.map(([key,label]) =>
             <label key={key}><input type="checkbox" checked={inputs[key]} onChange={e => update(key,e.target.checked)} />{label}</label>
           )}</div>
+          {baseline && <div className="lab-baseline" role="status">
+            <strong>Baseline pinned</strong> · {baseline.station.name}, {baseline.input.forecastDays} days.
+            Change the assumptions and run again to compare. Changing the station or horizon clears the baseline.
+          </div>}
           <div className="lab-actions">
-            <button type="submit">{busy ? 'Running…' : 'Run scenario'}</button>
+            <button type="submit">{busy ? 'Running…' : baseline ? 'Compare with baseline' : 'Run scenario'}</button>
             <button type="button" className="lab-secondary" onClick={() => {
-              setInputs(initial(stations.find(s => s.id === inputs.stationId))); setResult(null)
+              setInputs(initial(stations.find(s => s.id === inputs.stationId))); setResult(null); setBaseline(null); setComparison(null)
             }}>Reset assumptions</button>
+            {baseline && <button type="button" className="lab-secondary" onClick={() => {
+              setBaseline(null); setComparison(null)
+            }}>Clear baseline</button>}
           </div>
         </fieldset>
       </form>
     }
     {result && <div className="panel lab-result" aria-live="polite">
       <div className="lab-heading"><h3>{result.station.name} · Day {result.input.forecastDays}</h3><span className={result.risks.length ? 'lab-risk-pill' : 'lab-pill'}>{result.riskCount} risk(s)</span></div>
+      <div className="lab-actions">
+        <button type="button" className="lab-secondary" onClick={() => {setBaseline(result); setComparison(null)}}>
+          {baseline ? 'Replace pinned baseline' : 'Pin as baseline'}
+        </button>
+        <button type="button" className="lab-secondary" onClick={() => downloadScenarioCSV(result, comparison)}>
+          Download {comparison ? 'comparison' : 'scenario'} CSV
+        </button>
+      </div>
+      {comparison && <section className="lab-comparison" aria-label="Scenario comparison">
+        <h4>Baseline versus candidate · end of day {comparison.forecastDays}</h4>
+        <p>Signed deltas are candidate minus baseline; positive is not always better.</p>
+        <div className="lab-table" tabIndex="0"><table>
+          <thead><tr>{['Metric','Baseline','Candidate','Δ'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{comparisonMetrics.map(([key,label]) => {
+            const before = comparison.baseline.timeline.at(-1)[key]
+            const after = comparison.candidate.timeline.at(-1)[key]
+            return <tr key={key}><th scope="row">{label}</th><td>{fmt(before)}</td><td>{fmt(after)}</td><td>{signed(comparison.endDeltas[key])}</td></tr>
+          })}</tbody>
+        </table></div>
+        <h4>Risk transitions</h4>
+        <div className="lab-table" tabIndex="0"><table>
+          <thead><tr>{['System','Transition','Baseline crossing','Candidate crossing'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{comparison.riskChanges.map(change => <tr key={change.system}>
+            <th scope="row">{change.system}</th><td className={`risk-${change.status}`}>{change.status}</td>
+            <td>{change.baselineCrossingDay === null ? 'None' : `Day ${change.baselineCrossingDay} (${change.baselineSeverity})`}</td>
+            <td>{change.candidateCrossingDay === null ? 'None' : `Day ${change.candidateCrossingDay} (${change.candidateSeverity})`}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="lab-disclaimer">{comparison.disclaimer}</p>
+      </section>}
       <div className="lab-metrics">
         {[['Power demand (kW)',result.forecast.projectedPowerDemandKw],['Water balance (L)',result.forecast.projectedWaterLitres],['Fuel balance (L)',result.forecast.projectedFuelLitres],['Food balance (meals)',result.forecast.projectedFoodMeals]].map(([label,value]) =>
           <div className="card" key={label}><small>{label}</small><strong>{fmt(value)}</strong></div>
