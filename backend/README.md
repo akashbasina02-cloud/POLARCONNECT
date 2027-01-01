@@ -1,5 +1,10 @@
 # POLARCONNECT API — Local synthetic starter
 
+<p align="center"><a href="../README.md"><img src="../readme-overview.svg" width="100%" alt="POLARCONNECT: 02 Station profiles; 14 Tests passed; 30 Max forecast days"/></a></p>
+
+[![Overview: Repository](https://img.shields.io/badge/Overview-Repository-7C3AED?style=for-the-badge)](../README.md) [![Verify: CI passed](https://img.shields.io/badge/Verify-CI%20passed-16A085?style=for-the-badge)](https://github.com/akashbasina02-cloud/POLARCONNECT/actions/runs/53115067512)
+
+
 Requires Node.js 20+.
 
 ```bash
